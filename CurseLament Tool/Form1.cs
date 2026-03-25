@@ -15,6 +15,7 @@ namespace CurseLament_Tool
 
         private BackgroundWorker extractWorker;
         private BackgroundWorker rebuildWorker;
+        private BackgroundWorker textureExtractWorker;
 
         private string extractInputPath = string.Empty;
         private string extractOutputFolder = string.Empty;
@@ -23,6 +24,8 @@ namespace CurseLament_Tool
         private string rebuildIdxPath = string.Empty;
         private string rebuildOutputPath = string.Empty;
         private List<string> rebuildFiles = new List<string>();
+
+        private string[] textureInputFiles = new string[0];
 
         public Form1()
         {
@@ -447,11 +450,82 @@ namespace CurseLament_Tool
         {
             button1.Enabled = enabled;
             button2.Enabled = enabled;
+            button3.Enabled = enabled;
+            button4.Enabled = enabled;
         }
 
         private void ShowError(string message)
         {
             MessageBox.Show(this, message, "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+
+        private void button3_Click(object sender, EventArgs e)
+        {
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Select BIN files";
+                dialog.Filter = "BIN files (*.bin)|*.bin";
+                dialog.CheckFileExists = true;
+                dialog.Multiselect = true;
+
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                if (dialog.FileNames == null || dialog.FileNames.Length == 0)
+                {
+                    ShowError("Invalid files.");
+                    return;
+                }
+
+                var baseFolder = Path.GetDirectoryName(dialog.FileNames[0]) ?? string.Empty;
+                foreach (var filePath in dialog.FileNames)
+                {
+                    if (!File.Exists(filePath))
+                    {
+                        ShowError("Invalid files.");
+                        return;
+                    }
+
+                    if (!string.Equals(Path.GetDirectoryName(filePath) ?? string.Empty, baseFolder, StringComparison.OrdinalIgnoreCase))
+                    {
+                        ShowError("Select files from one folder.");
+                        return;
+                    }
+                }
+
+                textureInputFiles = dialog.FileNames;
+
+                SetButtonsEnabled(false);
+                textureExtractWorker = new BackgroundWorker();
+                textureExtractWorker.DoWork += textureExtractWorker_DoWork;
+                textureExtractWorker.RunWorkerCompleted += textureExtractWorker_RunWorkerCompleted;
+                textureExtractWorker.RunWorkerAsync();
+            }
+        }
+
+        private void button4_Click(object sender, EventArgs e)
+        {
+            ShowError("Not available yet.");
+        }
+
+        private void textureExtractWorker_DoWork(object sender, DoWorkEventArgs e)
+        {
+            TextureExtractor.ExtractFromFiles(textureInputFiles);
+        }
+
+        private void textureExtractWorker_RunWorkerCompleted(object sender, RunWorkerCompletedEventArgs e)
+        {
+            SetButtonsEnabled(true);
+
+            if (e.Error != null)
+            {
+                ShowError("Texture extraction failed.");
+                return;
+            }
+
+            MessageBox.Show(this, "Texture extraction completed.", "Success", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 }
